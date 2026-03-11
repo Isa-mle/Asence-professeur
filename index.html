@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AbsenceAlert — Lycée</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --surface2: #1c1c28;
+    --border: #2a2a3d;
+    --accent: #6c63ff;
+    --accent2: #ff6584;
+    --green: #00e5a0;
+    --yellow: #ffd166;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(108,99,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(108,99,255,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; padding: 0 0 100px; }
+
+  header {
+    padding: 28px 20px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+
+  .notif-bell {
+    width: 40px; height: 40px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.2s;
+    font-size: 18px;
+  }
+  .notif-bell:hover { background: var(--border); }
+  .notif-dot {
+    position: absolute; top: 8px; right: 8px;
+    width: 8px; height: 8px;
+    background: var(--accent2);
+    border-radius: 50%;
+    border: 2px solid var(--bg);
+    display: none;
+  }
+  .notif-dot.active { display: block; }
+
+  /* Sync indicator */
+  .sync-bar {
+    margin: 0 20px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .sync-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+  .sync-dot.connected { background: var(--green); animation: pulse 2s infinite; }
+  .sync-dot.error { background: var(--accent2); }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    padding: 0 20px 24px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px 12px;
+    text-align: center;
+    transition: transform 0.2s;
+  }
+  .stat-card:hover { transform: translateY(-2px); }
+  .stat-num { font-family: 'Syne', sans-serif; font-size: 26px; font-weight: 800; line-height: 1; }
+  .stat-num.accent { color: var(--accent); }
+  .stat-num.red { color: var(--accent2); }
+  .stat-num.green { color: var(--green); }
+  .stat-label { font-size: 10px; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    padding: 0 20px 12px;
+  }
+
+  .filters {
+    display: flex;
+    gap: 8px;
+    padding: 0 20px 20px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .filters::-webkit-scrollbar { display: none; }
+  .filter-btn {
+    flex-shrink: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 7px 16px;
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .filter-btn.active { background: var(--accent); border-color: var(--accent); color: white; }
+
+  .absence-list { padding: 0 20px; display: flex; flex-direction: column; gap: 10px; }
+
+  .absence-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    position: relative;
+    overflow: hidden;
+    animation: slideIn 0.3s ease forwards;
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  @keyframes slideIn { to { opacity: 1; transform: translateY(0); } }
+  .absence-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--accent2);
+    border-radius: 3px 0 0 3px;
+  }
+  .absence-card.confirmed::before { background: var(--green); }
+  .absence-card.rumeur::before { background: var(--yellow); }
+
+  .prof-avatar {
+    width: 44px; height: 44px;
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 16px;
+    flex-shrink: 0;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+  }
+
+  .prof-info { flex: 1; min-width: 0; }
+  .prof-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prof-matiere { font-size: 12px; color: var(--muted); }
+
+  .absence-meta { text-align: right; flex-shrink: 0; }
+  .absence-status {
+    font-size: 10px; font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 20px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+    display: inline-block;
+  }
+  .status-absent { background: rgba(255,101,132,0.15); color: var(--accent2); }
+  .status-confirmed { background: rgba(0,229,160,0.15); color: var(--green); }
+  .status-rumeur { background: rgba(255,209,102,0.15); color: var(--yellow); }
+  .absence-time { font-size: 11px; color: var(--muted); }
+
+  .card-actions { display: flex; gap: 6px; margin-top: 6px; justify-content: flex-end; }
+
+  .upvote-btn {
+    display: flex; align-items: center; gap: 4px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 8px;
+    color: var(--muted);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .upvote-btn:hover { border-color: var(--green); color: var(--green); }
+  .upvote-btn.voted { background: rgba(0,229,160,0.1); border-color: var(--green); color: var(--green); }
+
+  .delete-btn {
+    background: none; border: none;
+    color: var(--muted); cursor: pointer;
+    padding: 4px 6px; border-radius: 8px;
+    transition: all 0.2s; font-size: 13px;
+  }
+  .delete-btn:hover { color: var(--accent2); background: rgba(255,101,132,0.1); }
+
+  .empty-state { text-align: center; padding: 48px 20px; display: none; }
+  .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 18px; margin-bottom: 8px; }
+  .empty-sub { color: var(--muted); font-size: 14px; }
+
+  .loading-state { text-align: center; padding: 48px 20px; }
+  .spinner {
+    width: 32px; height: 32px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .fab {
+    position: fixed;
+    bottom: 28px;
+    right: 50%;
+    transform: translateX(50%);
+    max-width: 440px;
+    width: calc(100% - 40px);
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 18px;
+    padding: 18px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    box-shadow: 0 8px 32px rgba(108,99,255,0.4);
+    transition: all 0.2s;
+    z-index: 100;
+  }
+  .fab:hover { transform: translateX(50%) translateY(-2px); box-shadow: 0 12px 40px rgba(108,99,255,0.5); }
+  .fab:active { transform: translateX(50%) scale(0.98); }
+
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+    z-index: 200;
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 28px 28px 0 0;
+    padding: 28px 24px 40px;
+    width: 100%; max-width: 480px;
+    animation: slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal-handle { width: 40px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 24px; }
+  .modal-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 22px; margin-bottom: 24px; }
+
+  .form-group { margin-bottom: 16px; }
+  .form-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; display: block; }
+  .form-input, .form-select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+    appearance: none;
+  }
+  .form-input:focus, .form-select:focus { border-color: var(--accent); }
+  .form-input::placeholder { color: var(--muted); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .submit-btn {
+    width: 100%; background: var(--accent); color: white; border: none;
+    border-radius: 14px; padding: 16px;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 16px;
+    cursor: pointer; margin-top: 8px; transition: all 0.2s;
+  }
+  .submit-btn:hover { opacity: 0.9; }
+  .submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .toast {
+    position: fixed; top: 20px; left: 50%;
+    transform: translateX(-50%) translateY(-80px);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 20px;
+    font-size: 14px; font-weight: 500;
+    z-index: 999;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="logo">Absence<span>Alert</span></div>
+    <div class="notif-bell" onclick="toggleNotifs()" title="Activer les notifications">
+      🔔
+      <div class="notif-dot" id="notifDot"></div>
+    </div>
+  </header>
+
+  <div class="sync-bar">
+    <div class="sync-dot" id="syncDot"></div>
+    <span id="syncText">Connexion en cours...</span>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card">
+      <div class="stat-num accent" id="statTotal">—</div>
+      <div class="stat-label">Total</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num red" id="statAujourdhui">—</div>
+      <div class="stat-label">Aujourd'hui</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num green" id="statConfirmed">—</div>
+      <div class="stat-label">Confirmés</div>
+    </div>
+  </div>
+
+  <div class="filters">
+    <button class="filter-btn active" onclick="filterAbsences('all', this)">Tous</button>
+    <button class="filter-btn" onclick="filterAbsences('absent', this)">Absent</button>
+    <button class="filter-btn" onclick="filterAbsences('confirmed', this)">Confirmé ✓</button>
+    <button class="filter-btn" onclick="filterAbsences('rumeur', this)">Rumeur</button>
+  </div>
+
+  <div class="section-title">Absences signalées</div>
+
+  <div class="absence-list" id="absenceList">
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <div style="color:var(--muted);font-size:14px">Chargement...</div>
+    </div>
+  </div>
+
+  <div class="empty-state" id="emptyState">
+    <div class="empty-icon">🎉</div>
+    <div class="empty-title">Aucune absence !</div>
+    <div class="empty-sub">Tous les profs sont présents... pour l'instant</div>
+  </div>
+</div>
+
+<button class="fab" onclick="openModal()">
+  <span>➕</span> Signaler une absence
+</button>
+
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalOutside(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Signaler une absence</div>
+    <div class="form-group">
+      <label class="form-label">Nom du professeur</label>
+      <input type="text" class="form-input" id="profNom" placeholder="Ex: M. Benali">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Matière</label>
+      <input type="text" class="form-input" id="profMatiere" placeholder="Ex: Maths, Physique...">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Heure</label>
+        <input type="time" class="form-input" id="absenceHeure">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Statut</label>
+        <select class="form-select" id="absenceStatut">
+          <option value="absent">Absent</option>
+          <option value="confirmed">Confirmé</option>
+          <option value="rumeur">Rumeur</option>
+        </select>
+      </div>
+    </div>
+    <button class="submit-btn" id="submitBtn" onclick="submitAbsence()">Signaler ✓</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Firebase SDK -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import {
+    getFirestore, collection, addDoc, deleteDoc, doc,
+    onSnapshot, updateDoc, query, orderBy, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAMv6Ec2KzVC_5lBZcrPX8rzXb9zim9TMg",
+    authDomain: "absence-f4a9f.firebaseapp.com",
+    projectId: "absence-f4a9f",
+    storageBucket: "absence-f4a9f.firebasestorage.app",
+    messagingSenderId: "1033486513659",
+    appId: "1:1033486513659:web:6021bb2195323fa429475e"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const absencesCol = collection(db, "absences");
+
+  let allAbsences = [];
+  let currentFilter = 'all';
+  // Track which docs the current user has voted on (stored in memory)
+  const votedIds = new Set(JSON.parse(localStorage.getItem('aa_voted') || '[]'));
+
+  function saveVoted() {
+    localStorage.setItem('aa_voted', JSON.stringify([...votedIds]));
+  }
+
+  // ── Utils ──
+  function getInitials(name) {
+    return name.split(' ').filter(w => /[a-zA-ZÀ-ž]/.test(w)).slice(-2).map(w => w[0].toUpperCase()).join('') || '?';
+  }
+
+  function getDate() {
+    return new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  }
+
+  function getTime() {
+    return new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function isToday(dateStr) {
+    return dateStr === getDate();
+  }
+
+  // ── Render ──
+  function render() {
+    const list = document.getElementById('absenceList');
+    const empty = document.getElementById('emptyState');
+
+    const filtered = currentFilter === 'all'
+      ? allAbsences
+      : allAbsences.filter(a => a.statut === currentFilter);
+
+    if (filtered.length === 0) {
+      list.innerHTML = '';
+      empty.style.display = 'block';
+    } else {
+      empty.style.display = 'none';
+      list.innerHTML = filtered.map((a, i) => `
+        <div class="absence-card ${a.statut}" style="animation-delay:${i * 0.04}s">
+          <div class="prof-avatar">${getInitials(a.nom)}</div>
+          <div class="prof-info">
+            <div class="prof-name">${a.nom}</div>
+            <div class="prof-matiere">${a.matiere || 'Matière non précisée'}</div>
+          </div>
+          <div class="absence-meta">
+            <div class="absence-status status-${a.statut}">
+              ${a.statut === 'absent' ? 'Absent' : a.statut === 'confirmed' ? '✓ Confirmé' : '? Rumeur'}
+            </div>
+            <div class="absence-time">${a.heure || '--:--'} · ${a.date}</div>
+            <div class="card-actions">
+              <button class="upvote-btn ${votedIds.has(a.id) ? 'voted' : ''}" onclick="window.upvote('${a.id}', ${a.votes}, '${a.statut}')">
+                👍 ${a.votes}
+              </button>
+              <button class="delete-btn" onclick="window.deleteAbsence('${a.id}')">🗑</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    updateStats();
+  }
+
+  function updateStats() {
+    document.getElementById('statTotal').textContent = allAbsences.length;
+    document.getElementById('statAujourdhui').textContent = allAbsences.filter(a => isToday(a.date)).length;
+    document.getElementById('statConfirmed').textContent = allAbsences.filter(a => a.statut === 'confirmed').length;
+  }
+
+  // ── Realtime listener ──
+  const q = query(absencesCol, orderBy("createdAt", "desc"));
+  onSnapshot(q,
+    (snapshot) => {
+      allAbsences = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      render();
+      setSyncStatus('connected', '🟢 Connecté — données en temps réel');
+    },
+    (err) => {
+      console.error(err);
+      setSyncStatus('error', '🔴 Erreur de connexion');
+    }
+  );
+
+  function setSyncStatus(state, text) {
+    const dot = document.getElementById('syncDot');
+    const txt = document.getElementById('syncText');
+    dot.className = 'sync-dot ' + state;
+    txt.textContent = text;
+  }
+
+  // ── Submit ──
+  window.submitAbsence = async function() {
+    const nom = document.getElementById('profNom').value.trim();
+    const matiere = document.getElementById('profMatiere').value.trim();
+    const heure = document.getElementById('absenceHeure').value || getTime();
+    const statut = document.getElementById('absenceStatut').value;
+
+    if (!nom) { showToast('⚠️ Entre le nom du prof'); return; }
+
+    const btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.textContent = 'Envoi...';
+
+    try {
+      await addDoc(absencesCol, {
+        nom, matiere, heure,
+        date: getDate(),
+        statut,
+        votes: 1,
+        createdAt: serverTimestamp()
+      });
+
+      closeModal();
+      showToast(`🔔 ${nom} signalé(e) absent(e) !`);
+      document.getElementById('notifDot').classList.add('active');
+
+      if (Notification.permission === 'granted') {
+        new Notification('AbsenceAlert 🔔', {
+          body: `${nom}${matiere ? ' (' + matiere + ')' : ''} est absent(e) !`
+        });
+      }
+
+      document.getElementById('profNom').value = '';
+      document.getElementById('profMatiere').value = '';
+      document.getElementById('absenceHeure').value = '';
+    } catch(e) {
+      showToast('❌ Erreur : ' + e.message);
+    }
+
+    btn.disabled = false;
+    btn.textContent = 'Signaler ✓';
+  };
+
+  // ── Delete ──
+  window.deleteAbsence = async function(id) {
+    try {
+      await deleteDoc(doc(db, "absences", id));
+      showToast('🗑 Absence supprimée');
+    } catch(e) {
+      showToast('❌ Erreur suppression');
+    }
+  };
+
+  // ── Upvote ──
+  window.upvote = async function(id, currentVotes, currentStatut) {
+    if (votedIds.has(id)) { showToast('T\'as déjà confirmé !'); return; }
+    votedIds.add(id);
+    saveVoted();
+
+    const newVotes = currentVotes + 1;
+    const newStatut = (newVotes >= 3 && currentStatut !== 'confirmed') ? 'confirmed' : currentStatut;
+
+    try {
+      await updateDoc(doc(db, "absences", id), { votes: newVotes, statut: newStatut });
+      if (newStatut === 'confirmed' && currentStatut !== 'confirmed') {
+        showToast('✅ Absence confirmée par la communauté !');
+      } else {
+        showToast('👍 Confirmation ajoutée');
+      }
+    } catch(e) {
+      showToast('❌ Erreur');
+      votedIds.delete(id);
+      saveVoted();
+    }
+  };
+
+  // ── Filter ──
+  window.filterAbsences = function(type, btn) {
+    currentFilter = type;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    render();
+  };
+
+  // ── Modal ──
+  window.openModal = function() { document.getElementById('modalOverlay').classList.add('open'); };
+  window.closeModal = function() { document.getElementById('modalOverlay').classList.remove('open'); };
+  window.closeModalOutside = function(e) { if (e.target === document.getElementById('modalOverlay')) closeModal(); };
+
+  // ── Toast ──
+  window.showToast = function(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+  };
+
+  // ── Notifications ──
+  window.toggleNotifs = function() {
+    if (Notification.permission === 'default') {
+      Notification.requestPermission().then(p => {
+        if (p === 'granted') showToast('🔔 Notifications activées !');
+        else showToast('❌ Notifications refusées');
+      });
+    } else if (Notification.permission === 'granted') {
+      showToast('✅ Notifications déjà activées');
+    } else {
+      showToast('❌ Débloque les notifs dans ton navigateur');
+    }
+  };
+
+  // Auto-demande notifications
+  setTimeout(() => {
+    if (Notification.permission === 'default') Notification.requestPermission();
+  }, 3000);
+</script>
+</body>
+</html>
